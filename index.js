@@ -1,16 +1,16 @@
 require('dotenv').config();
-const { Client, GatewayIntentBits, EmbedBuilder, PermissionsBitField } = require('discord.js');
+const { Client, GatewayIntentBits, PermissionsBitField, EmbedBuilder } = require('discord.js');
 
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent
   ]
 });
 
 const PREFIX = "!";
-const CHANNEL_ID = "1491578839569268927"; // غيرها بالـ Channel ID
 
 client.once("ready", () => {
   console.log(`✅ Logged in as ${client.user.tag}`);
@@ -23,30 +23,44 @@ client.on("messageCreate", async (message) => {
   const command = args.shift().toLowerCase();
 
   if (command === "broadcast") {
-
-    // فقط للأدمن
+    // Only Admins
     if (!message.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
-      return message.reply("❌ No permission");
+      return message.reply("❌ You don't have permission");
     }
 
-    // الرسالة مباشرة من الأمر
     const content = args.join(" ");
-    if (!content) return message.reply("❌ اكتب رسالة للبث!");
+    if (!content) return message.reply("❌ Write a message to broadcast");
 
-    const channel = message.guild.channels.cache.get(CHANNEL_ID);
-    if (!channel) return message.channel.send("❌ Channel not found");
+    message.channel.send("📤 Sending DMs to all members...");
 
-    // إرسال الرسالة كبث
-    const embed = new EmbedBuilder()
-      .setTitle("📢 Broadcast Message")
-      .setDescription(content)
-      .setColor(0x1F8B4C)
-      .setFooter({ text: `Sent by ${message.author.tag}` })
-      .setTimestamp();
+    const members = await message.guild.members.fetch();
 
-    await channel.send({ embeds: [embed] });
+    let successCount = 0;
+    let failCount = 0;
 
-    message.channel.send("✅ Broadcast sent successfully!");
+    for (const [id, member] of members) {
+      if (member.user.bot) continue; // skip bots
+      try {
+        await member.send({
+          embeds: [
+            new EmbedBuilder()
+              .setTitle("📢 Broadcast Message")
+              .setDescription(content)
+              .setColor(0x1F8B4C)
+              .setFooter({ text: `Sent by ${message.author.tag}` })
+              .setTimestamp()
+          ]
+        });
+        successCount++;
+      } catch (err) {
+        failCount++;
+      }
+
+      // small delay to avoid hitting Discord rate limits
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+
+    message.channel.send(`✅ Broadcast complete! Sent to ${successCount} members. Failed: ${failCount}`);
   }
 });
 
