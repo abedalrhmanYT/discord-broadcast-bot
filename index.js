@@ -1,11 +1,5 @@
 require('dotenv').config();
-
-const {
-  Client,
-  GatewayIntentBits,
-  EmbedBuilder,
-  PermissionsBitField
-} = require('discord.js');
+const { Client, GatewayIntentBits, EmbedBuilder, PermissionsBitField } = require('discord.js');
 
 const client = new Client({
   intents: [
@@ -16,7 +10,7 @@ const client = new Client({
 });
 
 const PREFIX = "!";
-const CHANNEL_ID = "PUT_CHANNEL_ID_HERE";
+const CHANNEL_ID = "1491578839569268927"; // غيرها بالـ Channel ID
 
 client.once("ready", () => {
   console.log(`✅ Logged in as ${client.user.tag}`);
@@ -30,48 +24,29 @@ client.on("messageCreate", async (message) => {
 
   if (command === "broadcast") {
 
+    // فقط للأدمن
     if (!message.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
       return message.reply("❌ No permission");
     }
 
-    const msg = args.join(" ");
-    if (!msg) return message.reply("❌ Write a message");
+    // الرسالة مباشرة من الأمر
+    const content = args.join(" ");
+    if (!content) return message.reply("❌ اكتب رسالة للبث!");
 
-    await message.reply("Type YES to confirm");
+    const channel = message.guild.channels.cache.get(CHANNEL_ID);
+    if (!channel) return message.channel.send("❌ Channel not found");
 
-    const filter = m => m.author.id === message.author.id;
+    // إرسال الرسالة كبث
+    const embed = new EmbedBuilder()
+      .setTitle("📢 Broadcast Message")
+      .setDescription(content)
+      .setColor(0x1F8B4C)
+      .setFooter({ text: `Sent by ${message.author.tag}` })
+      .setTimestamp();
 
-    const collector = message.channel.createMessageCollector({
-      filter,
-      time: 15000,
-      max: 1
-    });
+    await channel.send({ embeds: [embed] });
 
-    collector.on("collect", async (m) => {
-      if (m.content !== "YES") {
-        return message.channel.send("Cancelled");
-      }
-
-      const channel = message.guild.channels.cache.get(CHANNEL_ID);
-      if (!channel) return message.channel.send("Channel not found");
-
-      const embed = new EmbedBuilder()
-        .setTitle("📢 Announcement")
-        .setDescription(msg)
-        .setColor(0x2b2d31)
-        .setFooter({ text: `Sent by ${message.author.tag}` })
-        .setTimestamp();
-
-      await channel.send({ embeds: [embed] });
-
-      message.channel.send("✅ Sent!");
-    });
-
-    collector.on("end", (collected) => {
-      if (collected.size === 0) {
-        message.channel.send("Time expired");
-      }
-    });
+    message.channel.send("✅ Broadcast sent successfully!");
   }
 });
 
